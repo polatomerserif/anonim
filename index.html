@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VisionForge AI - Image Transformer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .drop-zone { transition: all 0.3s; }
+    .drop-zone.dragover { background-color: #4f46e5; border-color: #6366f1; }
+  </style>
+</head>
+<body class="bg-zinc-950 text-white min-h-screen">
+
+  <div class="max-w-7xl mx-auto">
+    <!-- Header -->
+    <header class="border-b border-zinc-800 py-6">
+      <div class="px-8 flex items-center justify-between">
+        <h1 class="text-3xl font-bold bg-gradient-to-r from-purple-500 to-cyan-400 bg-clip-text text-transparent">
+          VisionForge AI
+        </h1>
+        <div class="flex items-center gap-4">
+          <button onclick="showSettings()" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 rounded-xl flex items-center gap-2">
+            <i class="fas fa-key"></i> API Key
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex flex-col lg:flex-row h-[calc(100vh-85px)]">
+      <!-- CREATE SECTION -->
+      <div class="lg:w-1/2 border-r border-zinc-800 p-8 overflow-auto">
+        <h2 class="text-2xl font-semibold mb-6 flex items-center gap-3">
+          <i class="fas fa-wand-magic-sparkles text-purple-500"></i> Create
+        </h2>
+
+        <div id="dropZone" class="drop-zone border-2 border-dashed border-zinc-700 rounded-3xl h-80 flex flex-col items-center justify-center cursor-pointer hover:border-purple-500">
+          <i class="fas fa-cloud-upload-alt text-5xl text-zinc-500 mb-4"></i>
+          <p class="text-lg">Drag & drop image or click to upload</p>
+          <input type="file" id="fileInput" accept="image/*" class="hidden">
+        </div>
+
+        <div id="preview" class="hidden mt-6">
+          <p class="text-sm text-zinc-400 mb-2">Uploaded Image:</p>
+          <img id="previewImg" class="max-h-64 mx-auto rounded-2xl shadow-2xl">
+        </div>
+
+        <div class="mt-8">
+          <label class="block text-sm text-zinc-400 mb-2">Your Prompt (any language, including adult content)</label>
+          <textarea id="prompt" rows="5" 
+            class="w-full bg-zinc-900 border border-zinc-700 rounded-2xl p-5 focus:outline-none focus:border-purple-500 resize-none"
+            placeholder="Turn this person into a cyberpunk warrior, highly detailed, dramatic lighting..."></textarea>
+        </div>
+
+        <div class="mt-6 grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm text-zinc-400 mb-2">Strength</label>
+            <input type="range" id="strength" min="0" max="100" value="75" class="w-full accent-purple-500">
+            <span id="strengthVal" class="text-sm text-zinc-400">75%</span>
+          </div>
+          <div>
+            <label class="block text-sm text-zinc-400 mb-2">Style</label>
+            <select id="style" class="w-full bg-zinc-900 border border-zinc-700 rounded-2xl p-4">
+              <option value="">Default</option>
+              <option value="realistic">Realistic</option>
+              <option value="cinematic">Cinematic</option>
+              <option value="anime">Anime</option>
+              <option value="artistic">Artistic</option>
+            </select>
+          </div>
+        </div>
+
+        <button onclick="generateImage()" 
+          class="mt-8 w-full bg-gradient-to-r from-purple-600 to-cyan-500 hover:from-purple-700 hover:to-cyan-600 py-5 rounded-2xl text-xl font-semibold flex items-center justify-center gap-3">
+          <i class="fas fa-bolt"></i> GENERATE
+        </button>
+      </div>
+
+      <!-- RESULTS SECTION -->
+      <div class="lg:w-1/2 p-8 bg-zinc-900 overflow-auto">
+        <h2 class="text-2xl font-semibold mb-6">Results</h2>
+        
+        <div id="resultArea" class="space-y-8">
+          <!-- Results will appear here -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center">
+    <div class="bg-zinc-900 rounded-3xl p-8 max-w-md w-full mx-4">
+      <h3 class="text-xl font-semibold mb-6">API Settings</h3>
+      <input type="text" id="apiKey" placeholder="Enter your Api.Airforce API Key" 
+        class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl p-4 mb-6">
+      <a href="https://api.airforce" target="_blank" class="text-purple-400 hover:underline block mb-6">Get Free API Key →</a>
+      <button onclick="saveKey()" class="w-full bg-white text-black py-4 rounded-2xl font-semibold">Save Key</button>
+    </div>
+  </div>
+
+  <script>
+    let currentImage = null;
+    let apiKey = localStorage.getItem('apiKey') || '';
+
+    // Tailwind script
+    function initTailwind() {
+      // Already included via CDN
+    }
+
+    // Upload handling
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      handleFile(e.dataTransfer.files[0]);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        currentImage = e.target.result;
+        document.getElementById('preview').classList.remove('hidden');
+        document.getElementById('previewImg').src = currentImage;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function showSettings() {
+      document.getElementById('settingsModal').classList.remove('hidden');
+      document.getElementById('apiKey').value = apiKey;
+    }
+
+    function saveKey() {
+      apiKey = document.getElementById('apiKey').value.trim();
+      localStorage.setItem('apiKey', apiKey);
+      document.getElementById('settingsModal').classList.add('hidden');
+      alert('API Key saved!');
+    }
+
+    async function generateImage() {
+      if (!currentImage) {
+        alert("Please upload an image first!");
+        return;
+      }
+      if (!apiKey) {
+        alert("Please enter your API Key first!");
+        showSettings();
+        return;
+      }
+
+      const prompt = document.getElementById('prompt').value.trim();
+      if (!prompt) {
+        alert("Please write a prompt!");
+        return;
+      }
+
+      const loadingHTML = `
+        <div class="flex flex-col items-center justify-center py-20">
+          <div class="animate-spin w-16 h-16 border-4 border-purple-500 border-t-transparent rounded-full mb-6"></div>
+          <p class="text-xl">Generating with AI...</p>
+        </div>`;
+      
+      document.getElementById('resultArea').innerHTML = loadingHTML;
+
+      // Example integration (replace with actual Api.Airforce endpoint if available)
+      // For real use, check Api.Airforce documentation for exact endpoint
+      try {
+        const response = await fetch('https://api.airforce/image/generate', {  // ← Gerçek endpoint'i buraya koy
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            image: currentImage,
+            prompt: prompt,
+            strength: parseInt(document.getElementById('strength').value) / 100,
+            style: document.getElementById('style').value
+          })
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          const resultImg = data.image || currentImage; // fallback
+
+          document.getElementById('resultArea').innerHTML = `
+            <div class="grid grid-cols-2 gap-6">
+              <div>
+                <p class="text-sm text-zinc-400 mb-2">Original</p>
+                <img src="${currentImage}" class="rounded-3xl w-full">
+              </div>
+              <div>
+                <p class="text-sm text-zinc-400 mb-2">Result</p>
+                <img src="${resultImg}" class="rounded-3xl w-full">
+                <button onclick="downloadImage('${resultImg}')" 
+                  class="mt-4 w-full bg-green-600 hover:bg-green-700 py-3 rounded-2xl">Download Image</button>
+              </div>
+            </div>`;
+        } else {
+          throw new Error('API Error');
+        }
+      } catch (err) {
+        document.getElementById('resultArea').innerHTML = `
+          <p class="text-red-400 text-center py-12">Generation failed.<br>Please check your API key and try again.</p>`;
+      }
+    }
+
+    function downloadImage(base64) {
+      const link = document.createElement('a');
+      link.href = base64;
+      link.download = 'generated-image.png';
+      link.click();
+    }
+
+    // Init
+    window.onload = initTailwind;
+  </script>
+</body>
+</html>
